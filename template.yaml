@@ -1,0 +1,80 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Subscription API on AWS Lambda, API Gateway HTTP API, and DynamoDB
+
+Parameters:
+  CognitoUserPoolId:
+    Type: String
+  CognitoClientIds:
+    Type: String
+    Description: Comma-separated Cognito app client IDs accepted by the API
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [arm64]
+    Timeout: 15
+    MemorySize: 512
+    Environment:
+      Variables:
+        SERVER: production
+        DATABASE_PROVIDER: dynamodb
+        DYNAMODB_TABLE: !Ref SubscriptionsTable
+        COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
+        COGNITO_CLIENT_IDS: !Ref CognitoClientIds
+        COGNITO_IDENTITY_CLAIM: username
+
+Resources:
+  SubscriptionApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: prod
+
+  SubscriptionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: dist/
+      Handler: lambda.handler
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SubscriptionApi
+            Path: /{proxy+}
+            Method: ANY
+        RootApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SubscriptionApi
+            Path: /
+            Method: ANY
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SubscriptionsTable
+        - Statement:
+            - Effect: Allow
+              Action: logs:CreateLogGroup
+              Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:*
+
+  SubscriptionsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: subscription-api-subscriptions
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+
+Outputs:
+  ApiUrl:
+    Description: Base URL for the deployed API
+    Value: !Sub https://${SubscriptionApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/prod
+  SubscriptionsTableName:
+    Value: !Ref SubscriptionsTable

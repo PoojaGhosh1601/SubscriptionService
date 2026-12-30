@@ -17,6 +17,12 @@ Both subscription endpoints require a Cognito **access token** in `Authorization
 
 For local manual testing only, set `AUTH_DISABLED=true` with `SERVER=development`. The bypass assigns requests to `DEV_AUTH_USER_ID` and removes the Swagger auth requirement. It is forced off outside development. Set `AUTH_DISABLED=false` before deploying or sharing the service.
 
+## AWS Lambda deployment
+
+Pushing to `main` runs `.github/workflows/deploy-lambda.yml`. GitHub Actions uses OIDC to assume a repository-scoped AWS role; no AWS access keys are stored in GitHub. The SAM stack creates an API Gateway HTTP API, a Lambda function, and an on-demand DynamoDB table. Cognito's user pool ID and accepted app client IDs are read from AWS Systems Manager Parameter Store.
+
+The deployed base URL is printed in the workflow's CloudFormation outputs. The API routes remain `POST /api/v1/Subscribe` and `GET /api/v1/subscriptions/getStatus?userId=...`. Production authentication is always enabled.
+
 ```sh
 curl -X POST http://localhost:3001/api/v1/Subscribe \
   -H 'Authorization: Bearer <JWT>' \

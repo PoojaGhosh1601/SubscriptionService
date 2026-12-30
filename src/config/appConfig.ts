@@ -40,6 +40,10 @@ const AppConfig = {
             min: Number(process.env.MONGO_POOL_MIN) || 2,
             max: Number(process.env.MONGO_POOL_MAX) || 10
         }
+    },
+    database: {
+        provider: process.env.DATABASE_PROVIDER || 'mongodb',
+        dynamodbTable: process.env.DYNAMODB_TABLE || 'subscriptions'
     }
 };
 

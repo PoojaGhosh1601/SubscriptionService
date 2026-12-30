@@ -1,0 +1,62 @@
+name: Deploy Subscription API to AWS Lambda
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: eu-north-1
+  STACK_NAME: subscription-api
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Lambda bundle
+        run: npx esbuild src/lambda.ts --bundle --platform=node --format=cjs --target=node22 --outfile=dist/lambda.js
+
+      - name: Set up AWS SAM
+        uses: aws-actions/setup-sam@v2
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::014366698202:role/GitHubActionsSubscriptionServiceDeployRole
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Read Cognito settings from Parameter Store
+        shell: bash
+        run: |
+          echo "COGNITO_USER_POOL_ID=$(aws ssm get-parameter --name /subscription-api/cognito/user-pool-id --query 'Parameter.Value' --output text)" >> "$GITHUB_ENV"
+          echo "COGNITO_CLIENT_IDS=$(aws ssm get-parameter --name /subscription-api/cognito/client-ids --query 'Parameter.Value' --output text)" >> "$GITHUB_ENV"
+
+      - name: Deploy SAM stack
+        run: >-
+          sam deploy
+          --template-file template.yaml
+          --stack-name "$STACK_NAME"
+          --region "$AWS_REGION"
+          --s3-bucket subscription-api-artifacts-014366698202-eun1
+          --capabilities CAPABILITY_IAM
+          --no-confirm-changeset
+          --no-fail-on-empty-changeset
+          --parameter-overrides
+          CognitoUserPoolId="$COGNITO_USER_POOL_ID"
+          CognitoClientIds="$COGNITO_CLIENT_IDS"

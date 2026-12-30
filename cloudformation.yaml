@@ -1,0 +1,142 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Subscription API using Lambda, API Gateway HTTP API, and DynamoDB
+
+Parameters:
+  LambdaCodeS3Bucket:
+    Type: String
+    Description: S3 bucket in this AWS Region containing the packaged Lambda bundle
+  LambdaCodeS3Key:
+    Type: String
+    Description: S3 object key for the packaged Lambda ZIP file
+  CognitoUserPoolId:
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /subscription-api/cognito/user-pool-id
+    Description: SSM parameter containing the Cognito user pool ID
+  CognitoClientIds:
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /subscription-api/cognito/client-ids
+    Description: SSM parameter containing comma-separated Cognito app client IDs
+  CognitoIdentityClaim:
+    Type: String
+    Default: username
+    Description: Cognito access token claim used as the subscription user ID
+  SubscriptionsTableName:
+    Type: String
+    Default: subscription-api-subscriptions
+    Description: DynamoDB table name for subscription records
+
+Resources:
+  SubscriptionsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Ref SubscriptionsTableName
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+
+  SubscriptionFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: SubscriptionTableAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:DescribeTable
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:DeleteItem
+                Resource: !GetAtt SubscriptionsTable.Arn
+
+  SubscriptionFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Description: Subscription API Express handler
+      Runtime: nodejs22.x
+      Architectures:
+        - arm64
+      Handler: lambda.handler
+      Role: !GetAtt SubscriptionFunctionRole.Arn
+      Code:
+        S3Bucket: !Ref LambdaCodeS3Bucket
+        S3Key: !Ref LambdaCodeS3Key
+      Timeout: 15
+      MemorySize: 512
+      Environment:
+        Variables:
+          SERVER: production
+          DATABASE_PROVIDER: dynamodb
+          DYNAMODB_TABLE: !Ref SubscriptionsTable
+          COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
+          COGNITO_CLIENT_IDS: !Ref CognitoClientIds
+          COGNITO_IDENTITY_CLAIM: !Ref CognitoIdentityClaim
+
+  SubscriptionApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: subscription-api
+      Description: Subscription API HTTP endpoint
+      ProtocolType: HTTP
+
+  SubscriptionApiIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref SubscriptionApi
+      IntegrationType: AWS_PROXY
+      IntegrationMethod: POST
+      PayloadFormatVersion: '2.0'
+      TimeoutInMillis: 30000
+      IntegrationUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${SubscriptionFunction.Arn}/invocations
+
+  SubscriptionApiDefaultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref SubscriptionApi
+      RouteKey: '$default'
+      Target: !Sub integrations/${SubscriptionApiIntegration}
+
+  SubscriptionApiStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref SubscriptionApi
+      StageName: '$default'
+      AutoDeploy: true
+
+  AllowApiGatewayInvoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref SubscriptionFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${SubscriptionApi}/*/*
+
+Outputs:
+  ApiUrl:
+    Description: Base URL for the deployed API
+    Value: !Sub https://${SubscriptionApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}
+  SubscriptionsTableName:
+    Description: DynamoDB table used by the API
+    Value: !Ref SubscriptionsTable
+  LambdaFunctionName:
+    Description: Deployed Lambda function name
+    Value: !Ref SubscriptionFunction

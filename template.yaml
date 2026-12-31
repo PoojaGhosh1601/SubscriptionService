@@ -8,6 +8,21 @@ Parameters:
   CognitoClientIds:
     Type: String
     Description: Comma-separated Cognito app client IDs accepted by the API
+  RuntimeServer:
+    Type: String
+    Default: production
+  AuthDisabled:
+    Type: String
+    Default: 'false'
+  AuthDisabledInProduction:
+    Type: String
+    Default: 'false'
+  DevAuthUserId:
+    Type: String
+    Default: pooja@verified
+  SwaggerEnabled:
+    Type: String
+    Default: 'true'
 
 Globals:
   Function:
@@ -17,11 +32,11 @@ Globals:
     MemorySize: 512
     Environment:
       Variables:
-        SERVER: '{{resolve:ssm:/subscription-api/config/server}}'
-        AUTH_DISABLED: '{{resolve:ssm:/subscription-api/config/auth-disabled}}'
-        AUTH_DISABLED_IN_PRODUCTION: '{{resolve:ssm:/subscription-api/config/auth-disabled-in-production}}'
-        DEV_AUTH_USER_ID: '{{resolve:ssm:/subscription-api/config/dev-auth-user-id}}'
-        SWAGGER_ENABLED: '{{resolve:ssm:/subscription-api/config/swagger-enabled}}'
+        SERVER: !Ref RuntimeServer
+        AUTH_DISABLED: !Ref AuthDisabled
+        AUTH_DISABLED_IN_PRODUCTION: !Ref AuthDisabledInProduction
+        DEV_AUTH_USER_ID: !Ref DevAuthUserId
+        SWAGGER_ENABLED: !Ref SwaggerEnabled
         DATABASE_PROVIDER: dynamodb
         DYNAMODB_TABLE: !Ref SubscriptionsTable
         COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
@@ -34,7 +49,7 @@ Resources:
     Properties:
       Name: /subscription-api/config/server
       Type: String
-      Value: production
+      Value: !Ref RuntimeServer
       Description: Runtime environment for the subscription API
 
   AuthDisabledParameter:
@@ -42,7 +57,7 @@ Resources:
     Properties:
       Name: /subscription-api/config/auth-disabled
       Type: String
-      Value: 'false'
+      Value: !Ref AuthDisabled
       Description: Disable authentication only for local development
 
   AuthDisabledInProductionParameter:
@@ -50,7 +65,7 @@ Resources:
     Properties:
       Name: /subscription-api/config/auth-disabled-in-production
       Type: String
-      Value: 'false'
+      Value: !Ref AuthDisabledInProduction
       Description: Keep authentication enabled in production
 
   DevAuthUserIdParameter:
@@ -58,7 +73,7 @@ Resources:
     Properties:
       Name: /subscription-api/config/dev-auth-user-id
       Type: String
-      Value: pooja@verified
+      Value: !Ref DevAuthUserId
       Description: User ID used by the local development auth bypass
 
   SwaggerEnabledParameter:
@@ -66,7 +81,7 @@ Resources:
     Properties:
       Name: /subscription-api/config/swagger-enabled
       Type: String
-      Value: 'true'
+      Value: !Ref SwaggerEnabled
       Description: Enable Swagger UI
 
   SubscriptionApi:

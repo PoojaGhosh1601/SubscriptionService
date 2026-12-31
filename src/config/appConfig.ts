@@ -9,8 +9,12 @@ const AppConfig = {
         apiVersion: process.env.API_VERSION || 'v1'
     },
     auth: {
-        disabled: process.env.AUTH_DISABLED === 'true' && isDevelopment,
+        disabled: process.env.AUTH_DISABLED === 'true' &&
+            (isDevelopment || process.env.AUTH_DISABLED_IN_PRODUCTION === 'true'),
         developmentUserId: process.env.DEV_AUTH_USER_ID || 'pooja@verified'
+    },
+    swagger: {
+        enabled: process.env.SWAGGER_ENABLED === 'true'
     },
     cognito: {
         userPoolId: process.env.COGNITO_USER_POOL_ID || '',

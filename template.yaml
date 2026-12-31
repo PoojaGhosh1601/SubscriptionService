@@ -17,7 +17,11 @@ Globals:
     MemorySize: 512
     Environment:
       Variables:
-        SERVER: production
+        SERVER: '{{resolve:ssm:/subscription-api/config/server}}'
+        AUTH_DISABLED: '{{resolve:ssm:/subscription-api/config/auth-disabled}}'
+        AUTH_DISABLED_IN_PRODUCTION: '{{resolve:ssm:/subscription-api/config/auth-disabled-in-production}}'
+        DEV_AUTH_USER_ID: '{{resolve:ssm:/subscription-api/config/dev-auth-user-id}}'
+        SWAGGER_ENABLED: '{{resolve:ssm:/subscription-api/config/swagger-enabled}}'
         DATABASE_PROVIDER: dynamodb
         DYNAMODB_TABLE: !Ref SubscriptionsTable
         COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
@@ -25,6 +29,46 @@ Globals:
         COGNITO_IDENTITY_CLAIM: username
 
 Resources:
+  ServerParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /subscription-api/config/server
+      Type: String
+      Value: production
+      Description: Runtime environment for the subscription API
+
+  AuthDisabledParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /subscription-api/config/auth-disabled
+      Type: String
+      Value: 'false'
+      Description: Disable authentication only for local development
+
+  AuthDisabledInProductionParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /subscription-api/config/auth-disabled-in-production
+      Type: String
+      Value: 'false'
+      Description: Keep authentication enabled in production
+
+  DevAuthUserIdParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /subscription-api/config/dev-auth-user-id
+      Type: String
+      Value: pooja@verified
+      Description: User ID used by the local development auth bypass
+
+  SwaggerEnabledParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /subscription-api/config/swagger-enabled
+      Type: String
+      Value: 'true'
+      Description: Enable Swagger UI
+
   SubscriptionApi:
     Type: AWS::Serverless::HttpApi
     Properties:
@@ -32,6 +76,12 @@ Resources:
 
   SubscriptionFunction:
     Type: AWS::Serverless::Function
+    DependsOn:
+      - ServerParameter
+      - AuthDisabledParameter
+      - AuthDisabledInProductionParameter
+      - DevAuthUserIdParameter
+      - SwaggerEnabledParameter
     Properties:
       CodeUri: dist/
       Handler: lambda.handler

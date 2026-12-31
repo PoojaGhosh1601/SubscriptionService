@@ -19,7 +19,7 @@ For local manual testing only, set `AUTH_DISABLED=true` with `SERVER=development
 
 ## AWS Lambda deployment
 
-Pushing to `main` runs `.github/workflows/deploy-lambda.yml`. GitHub Actions uses OIDC to assume a repository-scoped AWS role; no AWS access keys are stored in GitHub. The SAM stack creates an API Gateway HTTP API, a Lambda function, and an on-demand DynamoDB table. Cognito's user pool ID and accepted app client IDs are read from AWS Systems Manager Parameter Store.
+Pushing to `main` runs `.github/workflows/deploy-lambda.yml`. GitHub Actions uses OIDC to assume a repository-scoped AWS role; no AWS access keys are stored in GitHub. The SAM stack creates an API Gateway HTTP API, a Lambda function, an on-demand DynamoDB table, and the `/subscription-api/config/*` runtime settings in AWS Systems Manager Parameter Store. Cognito's user pool ID and accepted app client IDs are read from Parameter Store as well.
 
 The deployed base URL is printed in the workflow's CloudFormation outputs. The API routes remain `POST /api/v1/Subscribe` and `GET /api/v1/subscriptions/getStatus?userId=...`. Production authentication is always enabled.
 

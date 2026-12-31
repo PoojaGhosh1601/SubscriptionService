@@ -98,5 +98,5 @@ if (AppConfig.auth.disabled) {
             if (operation) operation.security = [];
         }
     }
-    developmentSpecs.info.description += ' Development authentication bypass is enabled.';
+    developmentSpecs.info.description += ' Authentication bypass is enabled.';
 }

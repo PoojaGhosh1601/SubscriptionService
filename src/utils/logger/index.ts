@@ -1,4 +1,5 @@
 import winston from 'winston';
+import { mkdirSync } from 'node:fs';
 import AppConfig from '../../config/appConfig';
 
 const levels = {
@@ -37,10 +38,13 @@ const prodFormat = winston.format.combine(
     winston.format.json()
 );
 
+const logDirectory = process.env.AWS_LAMBDA_FUNCTION_NAME ? '/tmp/logs' : 'logs';
+mkdirSync(logDirectory, { recursive: true });
+
 const devTransports: winston.transport[] = [
     new winston.transports.Console(),
-    new winston.transports.File({ filename: 'logs/error.log', level: 'error' }),
-    new winston.transports.File({ filename: 'logs/all.log' })
+    new winston.transports.File({ filename: `${logDirectory}/error.log`, level: 'error' }),
+    new winston.transports.File({ filename: `${logDirectory}/all.log` })
 ];
 
 const prodTransports: winston.transport[] = [new winston.transports.Console()];

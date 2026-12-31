@@ -71,7 +71,7 @@ export function createServer(): Application {
     });
 
     // Swagger docs (development only)
-    if (AppConfig.app.isDevelopment) {
+    if (AppConfig.app.isDevelopment || AppConfig.swagger.enabled) {
         // Swagger's OAuth callback must be able to message its opener after the
         // Cognito redirect. Helmet's default same-origin policy severs that link.
         app.use(
